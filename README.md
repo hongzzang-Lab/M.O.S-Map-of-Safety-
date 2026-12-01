@@ -1,35 +1,49 @@
 # M.O.S | Map of Safety
 
-#### 보행 중 위험 요소를 감지하고 이동 가능한 경로를 추천하는 엣지 비전 시스템
+![Edge: Raspberry Pi 5](https://img.shields.io/badge/Edge-Raspberry%20Pi%205-238636.svg) ![Detector: YOLO / NCNN](https://img.shields.io/badge/Detector-YOLO%20%2F%20NCNN-0969da.svg) ![Routing: OSMnx](https://img.shields.io/badge/Routing-OSMnx-8250df.svg)
 
-`Raspberry Pi 5` · `YOLO / NCNN` · `OpenCV` · `OSMnx` · `Flask`
+#### 카메라와 지도로 보행 중 장애물을 확인하고 안전한 이동 경로를 추천합니다.
 
-[데모 갤러리](results/gallery.md) · [동작 흐름](#pipeline) · [저장소 구성](#repository-layout)
+> *같은 목적지에도 여러 도보 경로가 있습니다.* M.O.S는 실버카의 시야에 들어온 장애물과 지도상의 경로 후보를 한 화면에 보여줍니다.
 
-## Overview
+## Demo Links
 
-M.O.S는 실버카에 장착한 카메라와 GPS를 활용해 보행 중 마주치는 장애물을 감지합니다. 지도에서 도보 경로 후보를 계산하고, 시야에 들어온 장애물의 거리와 통과 가능성을 분석해 웹 화면에 표시합니다.
+<p align="center">
+  <a href="results/gallery.md"><b>프로토타입·화면</b></a> &nbsp;·&nbsp;
+  <a href="#pipeline"><b>동작 흐름</b></a> &nbsp;·&nbsp;
+  <a href="#installation"><b>실행 준비</b></a>
+</p>
+
+## Abstract
+
+보행 중 만나는 장애물은 지도만으로 알기 어렵습니다. M.O.S는 카메라 영상에서 객체를 추적하고 IPM으로 지면 거리를 추정합니다. Flask 서버는 인식 결과와 경로 후보를 웹 화면에 제공하고, 경로 위험 분석에는 Gemini를 사용합니다.
 
 ## Pipeline
 
-| 단계 | 처리 |
+**Perception:** Camera → YOLO 추론·추적 → IPM 거리 추정 → 전방 장애물 목록
+
+**Routing:** 출발지·목적지 → OSMnx / NetworkX → 도보 경로 후보·캐시
+
+**Recommendation:** 장애물 거리·종류 → 통과 가능성 판단 → 위험 설명·경로 추천
+
+Details: [edge inference](edge_sensing/run_edge.py) · [IPM](logic%20server/ipm_transform.py) · [route engine](mapping_ui/map_engine.py) · [Flask API](logic%20server/app.py)
+
+## Demo Results
+
+| 결과물 | 확인할 내용 |
 | --- | --- |
-| 경로 계산 | OSMnx와 NetworkX로 도보 경로 후보를 계산하고 결과를 캐싱 |
-| 객체 탐지 | YOLO로 객체를 탐지하고 Raspberry Pi에서 NCNN 추론 사용 |
-| 거리 추정 | IPM으로 영상 좌표를 지면 좌표로 변환해 거리 추정 |
-| 경로 분석 | PathPlanner로 통과 가능성을 판단하고 Gemini로 위험 요소와 경로 선택 이유를 설명 |
-| 시각화 | Flask API를 통해 탐지 결과와 지도 경로를 웹 UI에 제공 |
+| 실버카 프로토타입 | 카메라와 하드웨어 장착 구성 |
+| 객체 탐지·GPS 화면 | 영상의 탐지 표시와 지도의 위치 추적 |
+| 경로 안전성 분석 | 위험 구간과 추천 경로 표시 |
 
-## Results
+[데모 갤러리 열기](results/gallery.md)
 
-실버카 하드웨어, 객체 탐지·GPS 추적, 경로 안전성 분석 화면은 [데모 갤러리](results/gallery.md)에서 볼 수 있습니다.
+## Installation
 
-## Repository Layout
+```shell
+python -m pip install -r requirement.txt
+```
 
-| 경로 | 내용 |
-| --- | --- |
-| [`Data_Processing/`](Data_Processing/) | 데이터 전처리 노트북 |
-| [`edge_sensing/`](edge_sensing/) | 카메라 추론과 NCNN 모델 |
-| [`logic server/`](logic%20server/) | Flask API, IPM, 경로 판단 및 위험 분석 |
-| [`mapping_ui/`](mapping_ui/) | 도보 경로 계산, 캐시 및 웹 템플릿 |
-| [`requirement.txt`](requirement.txt) | Python 의존성 |
+[엣지 진입점](edge_sensing/run_edge.py)은 동봉된 NCNN 모델을 사용합니다. [Flask 진입점](logic%20server/app.py)은 5001번 포트를 사용하며, 엣지 코드와 별도로 카메라와 모델을 로드합니다. 전체 데모에는 카메라 입력과 Gemini 연동 설정이 필요합니다.
+
+웹 화면의 주요 API는 `/video_feed`, `/api/get_routes`, `/api/check_passability`, `/api/recommend`입니다.
